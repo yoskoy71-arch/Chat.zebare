@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="ku" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Zebare Chat Global - Admin Ghost</title>
+    <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --gold: #d4af37;
+            --blue: #1d9bf0;
+            --bg: #050507;
+            --card: #111116;
+            --glass: rgba(255, 255, 255, 0.05);
+        }
+
+        body {
+            font-family: 'Vazirmatn', sans-serif;
+            background-color: var(--bg);
+            color: white; margin: 0; height: 100vh;
+            display: flex; flex-direction: column; overflow: hidden;
+        }
+
+        /* Animations */
+        .shimmer {
+            background: linear-gradient(90deg, #d4af37, #fff, #d4af37);
+            background-size: 200% auto; -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent; animation: shine 3s linear infinite;
+        }
+        @keyframes shine { to { background-position: 200% center; } }
+
+        .v-badge { width: 15px; height: 15px; fill: var(--blue); vertical-align: middle; filter: drop-shadow(0 0 3px var(--blue)); }
+
+        header { padding: 12px 20px; background: var(--card); display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(212, 175, 55, 0.2); z-index: 1000; }
+        
+        #drawer {
+            position: fixed; top: 0; right: -100%; width: 85%; max-width: 320px; height: 100%;
+            background: #09090c; z-index: 5000; transition: 0.4s ease;
+            padding: 20px; border-left: 2px solid var(--gold); overflow-y: auto;
+        }
+        #drawer.open { right: 0; }
+        .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.85); display: none; z-index: 4500; backdrop-filter: blur(5px); }
+
+        .profile-section { text-align: center; background: var(--glass); padding: 20px; border-radius: 20px; border: 1px solid rgba(212, 175, 55, 0.1); margin-bottom: 15px; }
+        .avatar-lg { width: 90px; height: 90px; border-radius: 50%; object-fit: cover; border: 2px solid var(--gold); cursor: pointer; }
+
+        #chat-box, #private-chat-box { flex: 1; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 12px; }
+
+        .m-container { display: flex; flex-direction: column; max-width: 85%; }
+        .m-sent { align-self: flex-end; } .m-received { align-self: flex-start; }
+
+        .bubble { padding: 10px 14px; border-radius: 18px; font-size: 15px; position: relative; word-wrap: break-word; }
+        .m-sent .bubble { background: linear-gradient(135deg, #d4af37, #b38f00); color: #000; border-bottom-right-radius: 2px; }
+        .m-received .bubble { background: var(--glass); border: 1px solid #333; border-bottom-left-radius: 2px; }
+
+        .m-header { font-size: 11px; font-weight: bold; margin-bottom: 3px; display: flex; align-items: center; gap: 5px; cursor: pointer; }
+        .m-avatar { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; border: 1px solid var(--gold); }
+
+        footer { padding: 10px; background: var(--card); display: flex; align-items: center; gap: 8px; border-top: 1px solid #222; }
+        .input-wrap { flex: 1; background: #000; border-radius: 25px; border: 1px solid #333; display: flex; align-items: center; padding: 0 15px; }
+        input { background: none; border: none; color: white; padding: 12px; flex: 1; outline: none; font-family: 'Vazirmatn'; }
+        .send-btn { background: var(--gold); width: 44px; height: 44px; border-radius: 50%; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+
+        /* Admin Spy Panel */
+        .admin-box { background: rgba(29, 155, 240, 0.05); border: 1px solid var(--blue); padding: 15px; border-radius: 20px; margin-top: 20px; display: none; }
+        .spy-list { margin-top: 10px; max-height: 200px; overflow-y: auto; font-size: 11px; }
+        .spy-item { padding: 8px; background: #111; margin-bottom: 5px; border-radius: 8px; cursor: pointer; border: 1px solid #222; }
+
+        .auth-screen { position: fixed; inset: 0; background: #000; z-index: 6000; display: flex; align-items: center; justify-content: center; padding: 20px; }
+        .auth-box { background: var(--card); padding: 40px; border-radius: 30px; border: 1px solid var(--gold); width: 100%; max-width: 360px; text-align: center; }
+        .auth-box input { width: 100%; padding: 15px; border-radius: 15px; background: #000; border: 1px solid #333; color: white; text-align: center; margin-bottom: 12px; font-family: 'Vazirmatn'; box-sizing: border-box; }
+        
+        .btn-gold { background: var(--gold); color: black; font-weight: bold; border: none; padding: 14px; border-radius: 15px; width: 100%; cursor: pointer; }
+        
+        #private-chat-ui { display: none; position: fixed; inset: 0; background: var(--bg); z-index: 4000; flex-direction: column; }
+    </style>
+</head>
+<body>
+
+    <div id="modal" onclick="this.style.display='none'" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.9); z-index:7000; align-items:center; justify-content:center;"><img id="v-img" style="max-width:90%; border-radius:10px; border:1px solid var(--gold);"></div>
+
+    <!-- Auth -->
+    <div id="auth" class="auth-screen">
+        <div class="auth-box">
+            <h1 class="shimmer" style="font-size: 32px; margin-bottom: 25px;">Zebare Global</h1>
+            <input type="text" id="l-id" placeholder="ID یا خۆ لێرە دابنێ...">
+            <button class="btn-gold" onclick="login()">چوونەژوور</button>
+            <div style="margin: 20px 0; border-top: 1px solid #222;"></div>
+            <p style="font-size: 12px; opacity: 0.5;">حسابا تە نینە؟</p>
+            <input type="text" id="r-name" placeholder="ناڤێ تە...">
+            <input type="text" id="r-id" placeholder="ناسنامەکێ هەلبژێرە (ID)...">
+            <button class="btn-gold" style="background:#222; color:white;" onclick="register()">دروستکرن و دەسپێکرن</button>
+        </div>
+    </div>
+
+    <!-- Drawer -->
+    <div class="overlay" id="overlay" onclick="toggleMenu()"></div>
+    <div id="drawer">
+        <div onclick="toggleMenu()" style="font-size:24px; color:var(--gold); cursor:pointer;">←</div>
+        <div class="profile-section">
+            <img id="d-img" class="avatar-lg" onclick="document.getElementById('f-up').click()">
+            <input type="file" id="f-up" style="display:none;" onchange="updatePhoto(event)">
+            <h3 id="d-name">...</h3>
+            <div id="d-id" onclick="copyId()" style="font-size:11px; color:var(--gold); border:1px solid var(--gold); padding:5px 12px; border-radius:20px; cursor:pointer;">ID: ...</div>
+        </div>
+
+        <div style="padding: 10px 0; border-bottom: 1px solid #222;">
+            <input type="text" id="new-n" placeholder="ناڤێ نوو..." style="width:100%; background:#000; border:1px solid #333; padding:10px; border-radius:12px; color:white;">
+            <button class="btn-gold" style="padding:10px; font-size:12px; margin-top:8px;" onclick="saveP()">پاشکەفتکرن</button>
+        </div>
+
+        <div style="margin-top: 15px;">
+            <p style="color:var(--gold); font-weight:bold; font-size:12px;">📩 چاتێن تایبەت:</p>
+            <div id="dm-list-container">بارکرن...</div>
+        </div>
+
+        <!-- Admin Panel (Spying) -->
+        <div id="admin-panel" class="admin-box">
+            <h4 style="color:var(--blue); margin-top:0;">👑 پانیلا سیخۆریێ</h4>
+            <button class="btn-gold" style="background:var(--blue); color:white; font-size:11px;" onclick="setClearTimer()">ڕەشکرنا گشتی</button>
+            <p style="font-size: 10px; color: gray; margin-top:15px;">👁️ هەمی چاتێن نهێنی:</p>
+            <div id="spy-list" class="spy-list">چات نینن.</div>
+        </div>
+
+        <button onclick="logout()" style="background:#ff4444; color:white; margin-top:30px;" class="btn-gold">چوونە دەر</button>
+    </div>
+
+    <!-- Main Global Chat -->
+    <div id="main-chat" style="flex:1; display:flex; flex-direction:column;">
+        <header>
+            <div onclick="toggleMenu()" style="cursor:pointer; font-size:24px; color:var(--gold);">☰</div>
+            <div class="shimmer" style="font-weight:700; font-size:18px;">Zebare Chat Global</div>
+            <img id="h-img" src="" style="width:38px; height:38px; border-radius:50%; object-fit:cover; border:1.5px solid var(--gold);">
+        </header>
+        <div id="chat-box"></div>
+        <footer>
+            <div style="font-size:24px; cursor:pointer;" onclick="document.getElementById('f-msg').click()">🖼️</div>
+            <input type="file" id="f-msg" style="display:none;" onchange="sendImg(event)">
+            <div class="input-wrap"><input type="text" id="m-in" placeholder="نامەکێ بنڤێسه..."></div>
+            <button class="send-btn" onclick="sendMsg()"><span style="color:black; font-size:18px;">➔</span></button>
+        </footer>
+    </div>
+
+    <!-- Private Chat UI -->
+    <div id="private-chat-ui">
+        <header>
+            <div onclick="closePrivateChat()" style="cursor:pointer; font-size:22px; color:var(--gold);">←</div>
+            <div id="dm-target-name" style="font-weight:700;">Loading...</div>
+            <div onclick="clearDMChat()" style="color:red; font-size:11px; cursor:pointer;">ڕەشکرن</div>
+        </header>
+        <div id="private-chat-box"></div>
+        <footer>
+            <div class="input-wrap"><input type="text" id="dm-in" placeholder="نامەکا نهێنی بنڤێسه..."></div>
+            <button class="send-btn" onclick="sendDM()"><span style="color:black; font-size:18px;">➔</span></button>
+        </footer>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getDatabase, ref, push, set, onValue, serverTimestamp, get, remove, update } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCVpQIKvcy7DAmpbJyPf1YwDpnjQKUshpE",
+            authDomain: "appgame-bd9db.firebaseapp.com",
+            databaseURL: "https://appgame-bd9db-default-rtdb.firebaseio.com",
+            projectId: "appgame-bd9db",
+            storageBucket: "appgame-bd9db.firebasestorage.app",
+            messagingSenderId: "731682465395",
+            appId: "1:731682465395:web:823dabc79764ca027b2c06"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+        const adminID = "07518213159";
+        let me = JSON.parse(localStorage.getItem('zebare_spy_v1'));
+        let dmPartner = null;
+
+        const verified = `<svg class="v-badge" viewBox="0 0 24 24"><path d="M22.5 12.5c0-1.58-.88-2.95-2.18-3.66.26-1.54-.2-3.17-1.35-4.32-1.15-1.15-2.78-1.61-4.32-1.35-.71-1.3-2.08-2.18-3.65-2.18s-2.94.88-3.65 2.18c-1.54-.26-3.17.2-4.32 1.35-1.15 1.15-1.61 2.78-1.35 4.32-1.3.71-2.18 2.08-2.18 3.66s.88 2.95 2.18 3.66c-.26 1.54.2 3.17 1.35 4.32 1.15 1.15 2.78 1.61 4.32 1.35.71 1.3 2.08 2.18 3.65 2.18s2.94-.88 3.65-2.18c1.54.26 3.17-.2 4.32-1.35 1.15-1.15 1.61-2.78 1.35-4.32 1.3-.71 2.18-2.08 2.18-3.66zM10 17l-4-4 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"></path></svg>`;
+
+        // Auth
+        window.login = async () => {
+            const id = document.getElementById('l-id').value.trim();
+            if(!id) return alert("ناسنامێ بنڤێسه");
+            const snap = await get(ref(db, 'users/' + id.replace(/\s/g, '_')));
+            if(snap.exists() || id === adminID) {
+                const userData = snap.exists() ? snap.val() : { id, name: "Admin", photo: "https://cdn-icons-png.flaticon.com/512/149/149071.png" };
+                localStorage.setItem('zebare_spy_v1', JSON.stringify(userData)); location.reload();
+            } else alert("ئەڤ ناسنامەیە نینە!");
+        };
+
+        window.register = async () => {
+            const n = document.getElementById('r-name').value.trim();
+            const id = document.getElementById('r-id').value.trim();
+            if(!n || !id) return alert("هەمی زانیاریان تەمام بکە");
+            const data = { id, name: n, photo: "https://cdn-icons-png.flaticon.com/512/149/149071.png" };
+            set(ref(db, 'users/' + id.replace(/\s/g, '_')), data).then(() => {
+                localStorage.setItem('zebare_spy_v1', JSON.stringify(data)); location.reload();
+            });
+        };
+
+        if(me) {
+            document.getElementById('auth').style.display = 'none';
+            const userRef = ref(db, 'users/' + me.id.replace(/\s/g, '_'));
+            onValue(userRef, (s) => {
+                const ud = s.val(); if(!ud) return;
+                document.getElementById('d-name').innerText = ud.name;
+                document.getElementById('d-id').innerText = "ID: " + ud.id;
+                document.getElementById('d-img').src = ud.photo;
+                document.getElementById('h-img').src = ud.photo;
+                if(ud.id === adminID) {
+                    document.getElementById('admin-panel').style.display = 'block';
+                    loadGhostMode(); // Admin spies on everyone
+                }
+            });
+            loadNotifications();
+        }
+
+        // Global Chat
+        window.sendMsg = () => {
+            const t = document.getElementById('m-in').value.trim(); if(!t) return;
+            push(ref(db, 'messages/global'), { uid: me.id.replace(/\s/g, '_'), t, time: serverTimestamp() });
+            document.getElementById('m-in').value = "";
+        };
+
+        window.sendImg = (e) => {
+            const f = e.target.files[0]; const r = new FileReader();
+            r.onloadend = () => push(ref(db, 'messages/global'), { uid: me.id.replace(/\s/g, '_'), img: r.result, time: serverTimestamp() });
+            if(f) r.readAsDataURL(f);
+        };
+
+        onValue(ref(db, 'users/'), (uS) => {
+            const users = uS.val() || {};
+            onValue(ref(db, 'messages/global'), (snap) => {
+                const box = document.getElementById('chat-box'); box.innerHTML = "";
+                const data = snap.val(); if(!data) return;
+                Object.keys(data).forEach(k => {
+                    const m = data[k];
+                    const u = users[m.uid] || { name: "User", photo: "https://cdn-icons-png.flaticon.com/512/149/149071.png" };
+                    const isMe = m.uid === me.id.replace(/\s/g, '_');
+                    const div = document.createElement('div');
+                    div.className = `m-container ${isMe ? 'm-sent' : 'm-received'}`;
+                    div.innerHTML = `
+                        <div class="m-header" onclick="startPrivateChat('${u.id}')">
+                            <img src="${u.photo}" class="m-avatar">
+                            <span>${u.name}</span> ${u.id === adminID ? verified : ''}
+                        </div>
+                        <div class="bubble">
+                            ${m.img ? `<img src="${m.img}" style="width:100%; border-radius:10px;" onclick="viewImg(this.src)">` : `<span>${m.t}</span>`}
+                            <div style="font-size:9px; opacity:0.5; margin-top:4px; display:flex; justify-content:space-between;">
+                                <span>${new Date(m.time).toLocaleTimeString()}</span>
+                                ${(isMe || me.id === adminID) ? `<span style="color:#ff4444;" onclick="delMsg('global','${k}')">🗑️</span>` : ''}
+                            </div>
+                        </div>`;
+                    box.appendChild(div);
+                });
+                box.scrollTop = box.scrollHeight;
+            });
+        });
+
+        // --- Spy Mode (Admin Ghost) ---
+        function loadGhostMode() {
+            onValue(ref(db, 'messages/private'), (snap) => {
+                const list = document.getElementById('spy-list'); list.innerHTML = "";
+                const data = snap.val(); if(!data) return;
+                Object.keys(data).forEach(chatKey => {
+                    const ids = chatKey.split('_');
+                    list.innerHTML += `<div class="spy-item" onclick="openSpyChat('${chatKey}')">
+                        👁️ چاتا تایبەت: ${ids[0]} ↔ ${ids[1]}
+                    </div>`;
+                });
+            });
+        }
+
+        window.openSpyChat = (chatKey) => {
+            dmPartner = chatKey; // In spy mode, dmPartner is the key itself
+            document.getElementById('private-chat-ui').style.display = 'flex';
+            document.getElementById('dm-target-name').innerText = "سیخۆریکرن: " + chatKey;
+            loadDMContent(chatKey);
+        };
+
+        // --- Normal DM Logic ---
+        window.startPrivateChat = (targetID) => {
+            if(targetID === me.id.replace(/\s/g, '_')) return;
+            dmPartner = targetID;
+            document.getElementById('private-chat-ui').style.display = 'flex';
+            get(ref(db, 'users/' + targetID)).then(s => {
+                document.getElementById('dm-target-name').innerText = s.val() ? s.val().name : targetID;
+                const chatKey = [me.id.replace(/\s/g, '_'), targetID].sort().join('_');
+                loadDMContent(chatKey);
+            });
+        };
+
+        function loadDMContent(chatKey) {
+            onValue(ref(db, `messages/private/${chatKey}`), (snap) => {
+                const box = document.getElementById('private-chat-box'); box.innerHTML = "";
+                const data = snap.val(); if(!data) return;
+                Object.keys(data).forEach(k => {
+                    const m = data[k];
+                    const isMe = m.uid === me.id.replace(/\s/g, '_');
+                    box.innerHTML += `
+                        <div class="m-container ${isMe ? 'm-sent' : 'm-received'}">
+                            <div class="bubble">
+                                <small style="font-size:8px; display:block; opacity:0.6;">Sender: ${m.uid}</small>
+                                <span>${m.t}</span>
+                                <div style="font-size:9px; opacity:0.5; margin-top:4px;">
+                                    <span>${new Date(m.time).toLocaleTimeString()}</span>
+                                    <span style="color:#ff4444; margin-right:10px; cursor:pointer;" onclick="delMsg('private/${chatKey}','${k}')">🗑️</span>
+                                </div>
+                            </div>
+                        </div>`;
+                });
+                box.scrollTop = box.scrollHeight;
+            });
+        }
+
+        window.sendDM = () => {
+            if(dmPartner.includes('_')) return alert("تو نەشێی د مودێ سیخۆریێ دا نامان بنێری!");
+            const t = document.getElementById('dm-in').value.trim(); if(!t) return;
+            const chatKey = [me.id.replace(/\s/g, '_'), dmPartner].sort().join('_');
+            push(ref(db, `messages/private/${chatKey}`), { uid: me.id.replace(/\s/g, '_'), t, time: serverTimestamp() });
+            set(ref(db, `notif/${dmPartner}/${me.id.replace(/\s/g, '_')}`), { name: me.name, time: serverTimestamp() });
+            document.getElementById('dm-in').value = "";
+        };
+
+        function loadNotifications() {
+            onValue(ref(db, `notif/${me.id.replace(/\s/g, '_')}`), (snap) => {
+                const list = document.getElementById('dm-list-container'); list.innerHTML = "";
+                const data = snap.val(); if(!data) { list.innerText = "چ نامە نینن."; return; }
+                Object.keys(data).forEach(uid => {
+                    list.innerHTML += `<div class="spy-item" onclick="startPrivateChat('${uid}')">📩 نامە ژ: ${data[uid].name}</div>`;
+                });
+            });
+        }
+
+        // Helpers
+        window.updatePhoto = (e) => { 
+            const f = e.target.files[0]; const r = new FileReader(); 
+            r.onloadend = () => { me.photo = r.result; update(ref(db, 'users/' + me.id.replace(/\s/g, '_')), { photo: r.result }); };
+            if(f) r.readAsDataURL(f); 
+        };
+        window.saveP = () => { const n = document.getElementById('new-n').value.trim(); if(n) update(ref(db, 'users/' + me.id.replace(/\s/g, '_')), { name: n }); alert("Saved!"); };
+        window.delMsg = (path, k) => { if(confirm("سڕینەوە؟")) remove(ref(db, `messages/${path}/${k}`)); };
+        window.toggleMenu = () => { document.getElementById('drawer').classList.toggle('open'); document.getElementById('overlay').style.display = document.getElementById('drawer').classList.contains('open') ? 'block' : 'none'; };
+        window.closePrivateChat = () => document.getElementById('private-chat-ui').style.display = 'none';
+        window.logout = () => { localStorage.removeItem('zebare_spy_v1'); location.reload(); };
+        window.copyId = () => { navigator.clipboard.writeText(me.id); alert("ID Copied!"); };
+        window.viewImg = (s) => { document.getElementById('v-img').src = s; document.getElementById('modal').style.display = 'flex'; };
+    </script>
+</body>
+</html>
